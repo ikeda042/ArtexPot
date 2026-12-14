@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>ArtexPot · Session activity</title>
+<style>
+:root {
+  --ink:#172c37; --soft:#526873; --line:#e0e6e9; --mint:#44edc1; --teal:#00745f;
+  --hot:#bd412e; --paper:#f3f6f7; --night:#0c222d; --mono:ui-monospace,"SF Mono",Consolas,monospace;
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif }
+button,input,select { font:inherit; color:inherit; border-radius:7px; border:1px solid #d4dde1; background:white; padding:8px 12px }
+button,select { cursor:pointer }
+button:hover:not(:disabled) { background:#eef5f5 }
+button:disabled { opacity:.45; cursor:default }
+:focus-visible { outline:3px solid #2d9fbc; outline-offset:2px }
+main,header>div,footer { width:min(1120px,92%); margin:auto }
+header { background:radial-gradient(ellipse at 90% 110%,#10464c,transparent 56%),var(--night); color:white; padding-bottom:78px; position:relative }
+header::after { content:""; position:absolute; inset:0; background:radial-gradient(#d1fff933 .75px,transparent 1px) 0 0 / 13px 13px; mask-image:linear-gradient(110deg,transparent 43%,black); pointer-events:none }
+.row { display:flex; align-items:center; gap:12px }
+.split { justify-content:space-between }
+.brand { font-size:21px; letter-spacing:-.8px; font-weight:720; gap:9px }
+.mark { color:var(--mint); width:32px; height:32px }
+.top { height:70px; border-bottom:1px solid #ffffff22 }
+#mode { border:1px solid #ffffff33; color:#dcf5ef; padding:5px 11px; border-radius:20px; font-size:12px; font-weight:550; gap:7px }
+.hero { margin-top:24px; margin-bottom:24px }
+h1,h2,p { margin:0 }
+h1 { letter-spacing:-1.3px; font-size:clamp(28px,3.5vw,34px); font-weight:650; line-height:1.22 }
+#range { font-size:13px; color:#bdd1da; margin-top:6px; font-variant-numeric:tabular-nums }
+#export { background:#ffffff0a; color:white; border-color:#ffffff50; font-size:13px; font-weight:550; gap:8px }
+#export:hover { background:#ffffff18 }
+main { position:relative; margin-top:-77px }
+.panel { border:1px solid var(--line); border-radius:14px; box-shadow:0 2px 4px #11263305; background:white; overflow:hidden }
+.summary { display:grid; grid-template-columns:repeat(4,1fr); padding:21px 0 }
+.metric { display:flex; align-items:center; gap:16px; padding-left:clamp(14px,2.5vw,32px) }
+.metric+.metric { border-left:1px solid var(--line) }
+.metric span { font-size:13px; color:var(--soft); font-weight:520 }
+.metric strong { display:block; font-size:30px; letter-spacing:-1px; line-height:1.2; font-weight:640 }
+.icon { display:grid; place-items:center; border-radius:12px; width:44px; height:44px; flex-shrink:0 }
+svg { width:1.25em; height:1.25em; display:block; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round }
+.icon svg { width:22px; height:22px }
+.blue { color:#2063a8; background:#ebf4ff }
+.violet { color:#6854ac; background:#f2eeff }
+.issued { color:var(--teal); background:#e3f8f1 }
+.reused { color:var(--hot); background:#fff0ea }
+.quiet { color:var(--soft); background:#eff3f5 }
+.traces { display:grid; grid-template-columns:minmax(300px, .95fr) minmax(0,2fr); margin:20px 0 }
+aside { border-right:1px solid var(--line) }
+.section-head { height:59px; padding:0 23px; border-bottom:1px solid var(--line) }
+h2 { font-size:16px; letter-spacing:-.32px; font-weight:640 }
+code { font-family:var(--mono); font-size:13px }
+.label { font-size:12px; font-weight:550; border-radius:6px; padding:4px 8px; white-space:nowrap }
+#tokens { max-height:312px; overflow:auto }
+.token { width:100%; text-align:left; border-radius:0; border:0; padding:15px 22px; min-height:78px; gap:8px }
+.token+.token { border-top:1px solid #edf0f2 }
+.token[aria-pressed=true] { background:#edf9f6; box-shadow:inset 4px 0 var(--teal) }
+.token code { font-weight:600 }
+.token small { display:block; color:var(--soft); margin-top:5px; font-size:12px; font-variant-numeric:tabular-nums }
+.token:focus-visible { outline-offset:-4px }
+#trace { padding:8px 23px; max-height:312px; overflow:auto }
+.step { display:grid; grid-template-columns:30px 1fr auto; position:relative; align-items:center; min-height:74px; gap:13px }
+.step:not(:last-child)::before { content:""; position:absolute; left:14px; top:50%; bottom:-50%; width:2px; background:var(--line) }
+.point { z-index:1; width:30px; height:30px; display:grid; place-items:center; border-radius:50%; box-shadow:0 0 0 4px white }
+.step b { font-weight:600; font-size:13px }
+.step code { font-size:12px }
+.step .row { gap:10px; flex-wrap:wrap }
+.meta { font-size:12px; color:var(--soft); margin-top:5px; font-variant-numeric:tabular-nums }
+.changed { font-size:11px; color:var(--hot); font-weight:600 }
+.delay { font:12px var(--mono); color:var(--soft); text-align:right; min-width:65px }
+.delay div { margin-top:7px; height:4px; background:#eff2f4; width:100%; border-radius:3px }
+.delay i { height:100%; display:block; background:#f17c55; border-radius:3px }
+.log-head { padding:18px 23px 12px; flex-wrap:wrap }
+#signals { padding:0 23px 16px; flex-wrap:wrap; gap:8px }
+#signals button { display:flex; align-items:center; gap:8px; font-size:12px; padding:5px 10px; color:var(--soft) }
+#signals b { font-variant-numeric:tabular-nums }
+#signals [aria-pressed=true] { background:var(--night); color:white; border-color:var(--night) }
+#session { color:var(--teal); padding:6px 10px; font-size:12px; font-weight:600 }
+.session-id { background:none; border:0; font:12px var(--mono); padding:0; color:var(--teal); text-decoration:underline; text-underline-offset:3px }
+.signal { color:#6854ac; font-size:11px; font-weight:600 }
+td small { display:block; margin-top:6px; font:11px var(--mono); color:var(--soft) }
+#clear { border:none; padding:5px 0; font-size:12px; color:var(--teal) }
+input,select,.pager button { font-size:13px }
+input { width:200px }
+.table-wrap { overflow:auto }
+table { width:100%; border-collapse:collapse; white-space:nowrap; text-align:left; font-size:13px; font-variant-numeric:tabular-nums }
+th,td { padding:13px 15px; border-block:1px solid var(--line) }
+th:first-child,td:first-child { padding-left:23px }
+th { text-transform:uppercase; color:var(--soft); font-size:11px; letter-spacing:.7px; font-weight:600; background:#f8fafb; padding-block:10px }
+td code { font-size:12px }
+.pager { padding:13px 23px; font-size:13px; color:var(--soft) }
+.empty { color:var(--soft); padding:32px 20px; text-align:center }
+footer { color:var(--soft); font-size:12px; padding:18px 0 36px }
+[hidden] { display:none!important }
+@media (max-width:910px) {
+  .metric { gap:8px }
+  .icon { width:35px; height:35px }
+  .traces { grid-template-columns:275px minmax(0,1fr) }
+  .step .row { gap:4px 9px }
+  .step { padding:10px 0 }
+  .section-head, .token { padding-inline:15px }
+  #trace { padding-inline:15px }
+}
+@media (max-width:760px) {
+  .traces { display:block }
+  aside { border-right:none; border-bottom:1px solid var(--line) }
+  #tokens { max-height:156px }
+  .summary { grid-template-columns:1fr 1fr; gap:18px 0 }
+  .metric:nth-child(3) { border-left:none }
+  .metric strong { font-size:24px }
+  .metric { padding-left:14px }
+  .metric span { font-size:12px }
+  .log-head .row { width:100%; gap:6px }
+  #signals { padding:0 13px 12px }
+  #selected { display:none }
+  .log-head, .pager { padding:13px }
+  input { width:100%; min-width:0 }
+  input,select { padding-inline:6px }
+  .hero { flex-wrap:wrap }
+  #export { padding:7px 10px }
+  .step b { flex-basis:100% }
+  .step code { font-size:11px; overflow-wrap:anywhere }
+  #trace { max-height:440px }
+  .section-head { flex-wrap:wrap; gap:6px }
+  #range { font-size:12px }
+  .pager .row { gap:6px }
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" style="display:none">
+  <symbol id="issue" viewBox="0 0 24 24"><path d="m12 3 9 5v9l-9 5-9-5V8zM3 8l9 5 9-5M12 13v9M7.5 5.5l9 5"/></symbol>
+  <symbol id="reuse" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6M12 9v6M12 18h.01"/></symbol>
+</svg>
+<header>
+  <div class="row split top">
+    <div class="row brand">
+      <svg class="mark" viewBox="0 0 36 36" aria-hidden="true" stroke="none" style="fill:currentColor;stroke:none">
+        <path d="M18 1 33 9.5v6L18 7 3 15.5v-6zM3 19l6-3.4v7l6 3.4v7l-12-7zm30 0-6-3.4v7L21 26v7l12-7zM18 11l6 3.5v7L18 25l-6-3.5v-7z"/>
+      </svg>ArtexPot
+    </div>
+    <span class="row" id="mode"></span>
+  </div>
+  <div class="row split hero">
+    <div><h1>Session activity</h1><p id="range"></p></div>
+    <button class="row" id="export"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Export JSON</button>
+  </div>
+</header>
+<main>
+  <noscript>Enable JavaScript to view this offline report.</noscript>
+  <div class="panel summary">
+    <div class="metric">
+      <div class="icon blue"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg></div>
+      <div><span>API events</span><strong id="all"></strong></div>
+    </div>
+    <div class="metric">
+      <div class="icon violet"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="m10 8-3 7m7-7 3 7M8 18h8"/></svg></div>
+      <div><span>Sessions</span><strong id="sessions"></strong></div>
+    </div>
+    <div class="metric">
+      <div class="icon issued"><svg><use href="#issue"/></svg></div>
+      <div><span>Tokens issued</span><strong id="issued"></strong></div>
+    </div>
+    <div class="metric">
+      <div class="icon reused"><svg><use href="#reuse"/></svg></div>
+      <div><span>Token reuses</span><strong id="reused"></strong></div>
+    </div>
+  </div>
+  <div class="panel traces">
+    <aside>
+      <div class="row split section-head"><h2>Decoy tokens</h2><span class="label quiet" id="count"></span></div>
+      <div id="tokens"></div>
+    </aside>
+    <section>
+      <div class="row split section-head"><div class="row"><h2>Token trace</h2><code id="selected"></code></div><button hidden id="session">View session ↓</button></div>
+      <div id="trace" aria-live="polite"></div>
+    </section>
+  </div>
+  <section class="panel">
+    <div class="row split log-head">
+      <div class="row"><h2>Event log</h2><button id="clear" hidden>Clear filters</button></div>
+      <div class="row">
+        <input type="search" id="query" placeholder="Search route or ID" aria-label="Search route or ID">
+        <select id="filter" aria-label="Filter events"><option value="">All events</option></select>
+      </div>
+    </div>
+    <div class="row" id="signals" aria-label="Filter by signal"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Time (UTC)</th><th>Event</th><th>Session / source</th><th>Request</th><th>Status</th><th>Delay</th><th>Signals</th></tr></thead>
+        <tbody id="entries"></tbody>
+      </table>
+      <p class="empty" id="no-match" hidden>No matching events.</p>
+    </div>
+    <div class="row split pager">
+      <span id="results" aria-live="polite"></span>
+      <div class="row"><button id="prev">Previous</button><button id="next">Next</button></div>
+    </div>
+  </section>
+</main>
+<footer>Select a session ID to isolate its events. Timing and path signals can also reflect ordinary client behavior. A change of ID can reflect a different network or user agent. All times are UTC.</footer>
+<script type="application/json" id="snapshot"><!--SNAPSHOT--></script>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const {events, demo} = JSON.parse(el("snapshot").textContent);
+function node(tag, text, style) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (style) element.className = style;
+  return element;
+}
+const time = e => e.ts.slice(11,19);
+const label = {
+  token_reused:"Token reused", token_issued:"Token issued", auth_rejected:"Auth rejected",
+  resource_denied:"Resource denied", catalog_view:"Catalog view", unmatched:"Unmatched"
+};
+const theme = e => ({token_reused:"reused", token_issued:"issued"})[e.event] || "quiet";
+const names = {burst:"Burst", regular_timing:"Regular timing", route_sequence:"Route sequence"};
+const flags = e => (e.signals || []).map(value => names[value]).join(" · ");
+const action = e => e.method + " " + e.route;
+const tokens = new Map();
+for (const event of events) {
+  if (!event.token_id) continue;
+  if (!tokens.has(event.token_id)) tokens.set(event.token_id, []);
+  tokens.get(event.token_id).push(event);
+}
+el("mode").textContent = demo ? "Demo snapshot" : "Offline snapshot";
+function dateTime(e) { return e.ts.slice(0,10) + "  " + time(e) }
+const first = events[0], last = events.at(-1);
+el("range").textContent = !first ? "No events recorded" :
+  dateTime(first) + "  –  " + (first.ts.slice(0,10) === last.ts.slice(0,10) ? time(last) : dateTime(last)) + " UTC";
+el("all").textContent = events.length;
+el("sessions").textContent = new Set(events.map(e => e.session_id).filter(Boolean)).size;
+el("issued").textContent = events.filter(e => e.event === "token_issued").length;
+el("reused").textContent = events.filter(e => e.event === "token_reused").length;
+el("count").textContent = tokens.size;
+
+function selectToken(id, button) {
+  el("tokens").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
+  button.setAttribute("aria-pressed","true");
+  el("selected").textContent = id;
+  const trace = el("trace");
+  trace.replaceChildren();
+  trace.scrollTop = 0;
+  const chain = tokens.get(id);
+  el("session").hidden = !chain[0].session_id;
+  el("session").onclick = () => selectSession(chain[0].session_id);
+  const peak = Math.max(1,...chain.map(e => e.delay_ms));
+  if (chain[0].event !== "token_issued") {
+    trace.append(node("p","Issuance falls outside this snapshot.","meta"));
+  }
+  for (const e of chain) {
+    const row = node("div",undefined,"step");
+    const point = node("div",undefined,"point " + theme(e));
+    const icon = document.createElementNS("http://www.w3.org/2000/svg","svg");
+    const use = document.createElementNS(icon.namespaceURI,"use");
+    use.setAttribute("href",e.uses ? "#reuse" : "#issue");
+    icon.append(use);
+    point.append(icon);
+    const info = node("div");
+    const title = node("div",undefined,"row");
+    title.append(node("b",label[e.event]),node("code",action(e)),node("span",e.status,"label " + theme(e)));
+    const meta = node("div",undefined,"meta row");
+    meta.append(node("span",time(e) + "  ·  Source " + e.source.slice(0,8)));
+    meta.title = dateTime(e) + " UTC · " + e.source;
+    if (e.signals?.length) meta.append(node("span",flags(e),"signal"));
+    if (e.source !== e.issued_to) meta.append(node("span","Different source","changed"));
+    info.append(title,meta);
+    const delay = node("div",e.delay_ms + " ms","delay");
+    const bar = node("div"), fill = node("i");
+    fill.style.width = (100 * e.delay_ms / peak) + "%";
+    bar.append(fill);
+    delay.append(bar);
+    row.append(point,info,delay);
+    trace.append(row);
+  }
+}
+const sorted = Array.from(tokens).sort((a,b) => Date.parse(b[1].at(-1).ts) - Date.parse(a[1].at(-1).ts));
+for (const [id, chain] of sorted) {
+  const count = chain.filter(e => e.event === "token_reused").length;
+  const button = node("button",undefined,"token row split");
+  button.setAttribute("aria-pressed","false");
+  const left = node("span");
+  left.append(node("code",id.slice(0,12)),node("small","Last event  " + time(chain.at(-1))));
+  button.title = id;
+  button.append(left,node("span",count === 1 ? "1 reuse" : count + " reuses","label " + (count ? "reused" : "quiet")));
+  button.onclick = () => selectToken(id,button);
+  el("tokens").append(button);
+}
+if (tokens.size) {
+  el("tokens").firstChild.click();
+} else {
+  el("tokens").append(node("p","No decoy tokens in this snapshot.","empty"));
+  el("trace").append(node("p","Token issuance and reuse will appear here.","empty"));
+}
+
+for (const [value,text] of Object.entries(label)) el("filter").add(new Option(text,value));
+let offset = 0;
+const pageSize = 12;
+const recent = events.slice().reverse();
+let selectedSignal = "";
+const conditions = {
+  "All": () => true,
+  "Alerts": e => e.alerts?.length,
+  "Source change": e => e.issued_to && e.issued_to !== e.source,
+  "Burst": e => e.signals?.includes("burst"),
+  "Regular timing": e => e.signals?.includes("regular_timing"),
+  "Route sequence": e => e.signals?.includes("route_sequence")
+};
+for (const [name,test] of Object.entries(conditions)) {
+  const button = node("button",name);
+  button.append(node("b",events.filter(test).length));
+  button.dataset.signal = name;
+  button.onclick = () => { selectedSignal = name === "All" ? "" : name; offset = 0; update() };
+  el("signals").append(button);
+}
+function selectSession(id) {
+  el("query").value = id;
+  el("filter").value = "";
+  selectedSignal = "";
+  offset = 0;
+  update();
+  el("query").focus({preventScroll:true});
+  el("query").closest("section").scrollIntoView({block:"start"});
+}
+el("clear").onclick = () => selectSession("");
+function update() {
+  const query = el("query").value.trim().toLowerCase(), type = el("filter").value;
+  for (const button of el("signals").children) {
+    button.setAttribute("aria-pressed",button.dataset.signal === (selectedSignal || "All"));
+  }
+  el("clear").hidden = !query && !type && !selectedSignal;
+  const matches = recent.filter(e => conditions[selectedSignal || "All"](e) && (!type || e.event === type) &&
+    [action(e),e.source,e.issued_to,e.token_id,e.session_id].some(s => s && s.toLowerCase().includes(query)));
+  const rows = el("entries");
+  rows.replaceChildren();
+  for (const e of matches.slice(offset,offset + pageSize)) {
+    const row = node("tr");
+    const identity = node("div"), actionCell = node("div"), signalCell = node("div");
+    if (e.session_id) {
+      const session = node("button",e.session_id,"session-id");
+      session.onclick = () => selectSession(e.session_id);
+      identity.append(session);
+    }
+    identity.append(node("small",e.source));
+    actionCell.append(node("code",action(e)));
+    if (e.token_id) actionCell.append(node("small","Token " + e.token_id));
+    signalCell.append(node("span",flags(e) || "—", "signal"));
+    if (e.alerts?.length) signalCell.append(node("small",e.alerts.join(", ").replaceAll("_"," ")));
+    const fields = [node("span",time(e)),node("span",label[e.event],"label " + theme(e)),
+      identity,actionCell,node("code",e.status),node("span",e.delay_ms + " ms"),signalCell];
+    fields[0].title = e.ts;
+    for (const field of fields) {
+      const cell = node("td");
+      cell.append(field);
+      row.append(cell);
+    }
+    rows.append(row);
+  }
+  const end = Math.min(offset + pageSize,matches.length);
+  el("no-match").hidden = matches.length > 0;
+  el("results").textContent = end ? (offset + 1) + "–" + end + " of " + matches.length : "0 events";
+  el("prev").disabled = offset === 0;
+  el("next").disabled = end === matches.length;
+}
+el("query").oninput = el("filter").onchange = () => { offset = 0; update() };
+el("prev").onclick = () => { offset -= pageSize; update() };
+el("next").onclick = () => { offset += pageSize; update() };
+el("export").onclick = () => {
+  const blob = new Blob([JSON.stringify(events,null,2)],{type:"application/json"});
+  const link = node("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = demo ? "artexpot-demo.json" : "artexpot-events.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),1000);
+};
+update();
+</script>
+</body>
+</html>

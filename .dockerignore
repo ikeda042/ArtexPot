@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!artexpot/*.py
+!artexpot/*.html
+!tests/test_*.py
+!tests/conftest.py
+!tests/demo.py
+!tests/__init__.py
+!tests/integration/*.py

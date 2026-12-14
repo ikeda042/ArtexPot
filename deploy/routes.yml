@@ -1,0 +1,39 @@
+http:
+  routers:
+    redirect:
+      entryPoints: [web]
+      rule: 'Host(`{{ env "ARTEXPOT_HOST" }}`)'
+      service: noop@internal
+      middlewares: [https-only]
+    api:
+      entryPoints: [websecure]
+      rule: 'Host(`{{ env "ARTEXPOT_HOST" }}`) && !Path(`/healthz`)'
+      tls:
+        certResolver: le
+      service: api
+      middlewares: [inflight, per-peer, small-body]
+  services:
+    api:
+      loadBalancer:
+        servers:
+          - url: http://api:8000
+  middlewares:
+    https-only:
+      redirectScheme:
+        scheme: https
+        permanent: true
+    inflight:
+      inFlightReq:
+        amount: 64
+    per-peer:
+      rateLimit:
+        average: 5
+        period: 1s
+        burst: 20
+        sourceCriterion:
+          ipStrategy:
+            ipv6Subnet: 64
+    small-body:
+      buffering:
+        maxRequestBodyBytes: 16384
+        memRequestBodyBytes: 16384

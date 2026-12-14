@@ -1,0 +1,159 @@
+x-service: &service
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 128
+  mem_limit: 256m
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-database: &database
+  DB_HOST: db
+  DB_PASSWORD_FILE: /run/client/password
+
+services:
+  db:
+    <<: *service
+    image: mariadb:11.8@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24
+    entrypoint: ["/bin/sh", "/opt/start-db.sh"]
+    command: ["--innodb-buffer-pool-size=96M", "--max-connections=24", "--skip-name-resolve"]
+    networks: [data]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    mem_limit: 512m
+    tmpfs:
+      - /run/mysqld
+      - /tmp
+    environment:
+      MARIADB_DATABASE: artexpot
+      MARIADB_USER: artexpot
+      MARIADB_ROOT_HOST: localhost
+      MARIADB_PASSWORD_FILE: /run/client/password
+      MARIADB_ROOT_PASSWORD_FILE: /run/admin/password
+    volumes:
+      - ./deploy/start-db.sh:/opt/start-db.sh:ro
+      - database:/var/lib/mysql
+      - client:/run/client
+      - admin:/run/admin
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      start_interval: 2s
+      start_period: 45s
+      timeout: 5s
+      retries: 4
+
+  api:
+    <<: *service
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [backend, data]
+    volumes:
+      - client:/run/client:ro
+    environment:
+      <<: *database
+      RETENTION_DAYS: ${RETENTION_DAYS:-7}
+      ARTEXPOT_HOST: ${HOST:?Set HOST in .env}
+      BEHIND_TRAEFIK: "1"
+      ISSUE_AFTER: ${ISSUE_AFTER:-3}
+      DELAY_STEP_MS: ${DELAY_STEP_MS:-250}
+      MAX_DELAY_MS: ${MAX_DELAY_MS:-1500}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"
+      interval: 15s
+      start_interval: 2s
+      start_period: 10s
+      timeout: 3s
+      retries: 3
+
+  alerts:
+    <<: *service
+    profiles: [alerts]
+    build: .
+    command: ["python", "-m", "artexpot.alerts"]
+    networks: [data, outbound]
+    tmpfs:
+      - /tmp:size=1m
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, time; assert time.time() - os.stat('/tmp/ready').st_mtime < 30"
+      interval: 10s
+      start_interval: 2s
+      start_period: 15s
+      timeout: 3s
+      retries: 3
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - client:/run/client:ro
+    environment:
+      <<: *database
+      ARTEXPOT_HOST: ${HOST:?Set HOST in .env}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+
+  traefik:
+    <<: *service
+    image: traefik:v3.8.2@sha256:2726607832a1f9475c4b011547ccc27bba3d29bca70841696e46fd3f3cdaf267
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [edge, backend]
+    ports:
+      - "80:8080"
+      - "443:8443"
+    environment:
+      ARTEXPOT_HOST: ${HOST:?Set HOST in .env}
+      TRAEFIK_GLOBAL_CHECKNEWVERSION: "false"
+      TRAEFIK_GLOBAL_ALIASHEADERSSTRATEGY: reject
+      TRAEFIK_GLOBAL_SENDANONYMOUSUSAGE: "false"
+      TRAEFIK_LOG_LEVEL: WARN
+      TRAEFIK_PROVIDERS_FILE_FILENAME: /etc/traefik/routes.yml
+      TRAEFIK_PROVIDERS_FILE_WATCH: "false"
+      TRAEFIK_ENTRYPOINTS_WEB_ADDRESS: ":8080"
+      TRAEFIK_ENTRYPOINTS_WEBSECURE_ADDRESS: ":8443"
+      TRAEFIK_ENTRYPOINTS_WEBSECURE_TRANSPORT_RESPONDINGTIMEOUTS_READTIMEOUT: 10s
+      TRAEFIK_ENTRYPOINTS_WEBSECURE_TRANSPORT_RESPONDINGTIMEOUTS_WRITETIMEOUT: 15s
+      TRAEFIK_ENTRYPOINTS_WEBSECURE_TRANSPORT_RESPONDINGTIMEOUTS_IDLETIMEOUT: 30s
+      TRAEFIK_ENTRYPOINTS_HEALTH_ADDRESS: "127.0.0.1:8082"
+      TRAEFIK_PING_ENTRYPOINT: health
+      TRAEFIK_CERTIFICATESRESOLVERS_LE_ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env}
+      TRAEFIK_CERTIFICATESRESOLVERS_LE_ACME_STORAGE: /acme/acme.json
+      TRAEFIK_CERTIFICATESRESOLVERS_LE_ACME_HTTPCHALLENGE_ENTRYPOINT: web
+    volumes:
+      - ./deploy/routes.yml:/etc/traefik/routes.yml:ro
+      - certificates:/acme
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck"]
+      interval: 15s
+      start_interval: 2s
+      start_period: 10s
+      timeout: 3s
+      retries: 3
+
+networks:
+  edge: {}
+  outbound: {}
+  data:
+    internal: true
+  backend:
+    internal: true
+
+volumes:
+  certificates: {}
+  database: {}
+  client: {}
+  admin: {}

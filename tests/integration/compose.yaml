@@ -1,0 +1,70 @@
+# Test override only. No published ports or public ACME service.
+services:
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:2.10.3@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef
+    command: ["-config", "/lab/pebble.json", "-strict=false"]
+    networks: [edge]
+    environment:
+      PEBBLE_VA_NOSLEEP: "1"
+      PEBBLE_WFE_NONCEREJECT: "0"
+    volumes:
+      - ./tests/integration/pebble.json:/lab/pebble.json:ro
+      - ${LAB_DIR:?Missing test directory}:/lab/tls:ro
+
+  traefik:
+    ports: !reset []
+    networks:
+      edge:
+        aliases: [auth.example.test]
+      backend: {}
+    depends_on:
+      pebble:
+        condition: service_started
+    volumes:
+      - ${LAB_DIR}/ca.crt:/lab/ca.crt:ro
+    environment:
+      TRAEFIK_CERTIFICATESRESOLVERS_LE_ACME_CASERVER: https://pebble:14000/dir
+      TRAEFIK_CERTIFICATESRESOLVERS_LE_ACME_CACERTIFICATES: /lab/ca.crt
+
+  api:
+    volumes:
+      - ./tests/integration/verify_db.py:/app/verify_db.py:ro
+
+  alerts:
+    environment:
+      SLACK_WEBHOOK_URL: https://hooks.slack.com/services/lab/demo/only
+      DISCORD_WEBHOOK_URL: https://discord.com/api/webhooks/1/local-fixture
+      SSL_CERT_FILE: /lab/ca.crt
+    volumes:
+      - ${LAB_DIR}/ca.crt:/lab/ca.crt:ro
+
+  sink:
+    image: python:3.14-slim-bookworm@sha256:b295aff0442bf828c71e01c8e6f4eab2076635fd84acc31099132efda6baffb7
+    networks:
+      outbound:
+        aliases: [hooks.slack.com, discord.com]
+    volumes:
+      - ${LAB_DIR}:/lab/tls:ro
+      - ./tests/integration/sink.py:/lab/sink.py:ro
+    command: ["python", "/lab/sink.py"]
+
+  probe:
+    user: "0:0"
+    image: ${COMPOSE_PROJECT_NAME}-api
+    pull_policy: never
+    profiles: [probe]
+    networks: [edge]
+    volumes:
+      - ${LAB_DIR}/ca.crt:/lab/ca.crt:ro
+      - probe-state:/lab/state
+      - ./tests/integration/probe.py:/lab/probe.py:ro
+    command: ["python", "/lab/probe.py"]
+
+networks:
+  edge:
+    internal: true
+  outbound:
+    internal: true
+
+volumes:
+  probe-state: {}

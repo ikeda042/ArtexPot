@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a reproducible problem with the API, deployment or report.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use SECURITY.md for vulnerabilities. Remove domains, IPs, tokens, cookies and keys. Never attach a live report, .env or acme.json.
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Prefer make demo or make integration with synthetic data.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what happened?
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: System and versions
+      description: Include the operating system, architecture, Docker Engine and Compose versions and the ArtexPot commit.
